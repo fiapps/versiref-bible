@@ -245,7 +245,7 @@ versiref-bible build [OPTIONS] INPUT_FILE
 | `versiref_version` | The versiref release that built the database |
 | `source` | The input file name |
 | `verse_count` | Number of verses stored |
-| `search_folding` | `greek`: the full-text index holds Greek without its diacritics, and searches fold their queries to match |
+| `search_folding` | `greek`: Greek words are indexed without their accents and breathings, and searches fold their queries to match; text in any other script is unaffected. Every build records it, whatever the Bible's language. |
 | `notes_count` | Number of translator's notes stored; always written, so `0` means this Bible has none, and a missing key means the database predates notes and must be rebuilt to use `show --notes` |
 | `built_at` | Local timestamp of the build |
 | `title` | Title, if `--title` was given |
