@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.10"
+# requires-python = ">=3.11"
 # dependencies = ["versiref>=0.8.1", "pyyaml>=6"]
 # ///
 """Scan Markdown for invalid Bible references, reporting source-file locations.
