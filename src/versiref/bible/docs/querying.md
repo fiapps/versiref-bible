@@ -211,11 +211,14 @@ versiref-bible info kjv.db
 built_at: 2026-05-31T19:02:18
 format: versiref-bible
 notes_count: 7794
-schema_version: 3.0
+schema_version: 3.1
+search_folding: greek
 source: kjv.cat
 title: King James Version
 verse_count: 31102
 versification: eng
+versification_key_revision: 1
+versiref_version: 0.16.0
 verses: 31102
 ```
 
@@ -231,6 +234,10 @@ The schema version is `major.minor`.
 A minor version adds to the schema without disturbing what was there, so a newer versiref-bible still reads an older database of the same major version; only the feature the minor version added asks for a rebuild.
 A major version means the stored data no longer matches what the code expects, so every older database must be rebuilt.
 Schema 3.0 (versiref-bible 0.6.0) is one: versiref 0.14.0 changed the verse keys of the `nabre` versification and of Greek Esther 1:1 in `lxx` and `cei`, and a 2.x database would return the wrong verses.
+
+Each command also checks `versification_key_revision`.
+If a later versiref numbers the versification's verses differently, the database is refused rather than return the wrong verses, and the message names the versiref release that built it: rebuild the Bible, or run that release instead (e.g., `uvx --with versiref==0.16.0 versiref-bible ...`).
+A Bible built before versiref-bible recorded the revision is read as revision 1, which is what it was built with.
 
 ## Listing Available Bibles
 

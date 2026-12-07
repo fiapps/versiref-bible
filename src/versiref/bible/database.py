@@ -5,6 +5,8 @@ from collections.abc import Iterable, Sequence
 from pathlib import Path
 from typing import Any
 
+from versiref import Versification
+
 from .greek import fold_greek
 from .models import Note, Verse
 
@@ -28,8 +30,18 @@ PRODUCT_NAME = "versiref-bible"
 #      lettered chapters joined EST, so every later book moved down one) and
 #      reordered Greek Esther 1:1 in lxx and cei. A 2.x database's keys no
 #      longer match the references parsed against them, so it must be rebuilt.
-SCHEMA_VERSION = "3.0"
+# 3.1: the metadata keys "versification_key_revision", the versification's
+#      key_revision (versiref 0.16.0), and "versiref_version". A database whose
+#      revision differs from the installed versification's is refused, so a
+#      versiref change to verse keys no longer needs a major bump here; the
+#      versiref version is never compared, but lets the refusal name the
+#      release that can still read the database. Not a FEATURE: every read
+#      checks it. A 3.0 database has neither key and is read as revision 1,
+#      since every bundled versification's key data was the same from versiref
+#      0.14.0 through 0.16.0, where revision 1 began.
+SCHEMA_VERSION = "3.1"
 REQUIRED_SCHEMA_VERSION = "3.0"
+KEY_REVISION_BEFORE_3_1 = 1
 
 # Feature -> (description, schema version that introduced it, first package
 # version to build it). Empty at a major version's start: everything 3.0 has is
@@ -232,6 +244,55 @@ class Database:
                 f"{self.db_path}: schema version {version} is incompatible with "
                 f"this code (requires {REQUIRED_SCHEMA_VERSION}){advice}"
             )
+
+        self._validate_key_revision()
+
+    def _validate_key_revision(self) -> None:
+        """Verify the stored verse keys mean what the installed versiref's do.
+
+        Raises:
+            IncompatibleDatabaseError: If the versification is missing or
+                unknown, or its key revision differs from the one the Bible
+                was built with.
+
+        """
+        name = self.get_metadata("versification")
+        if name is None:
+            raise IncompatibleDatabaseError(
+                f"{self.db_path}: missing versification metadata"
+            )
+        try:
+            installed = Versification.named(name).key_revision
+        except FileNotFoundError:
+            raise IncompatibleDatabaseError(
+                f"{self.db_path}: versification '{name}' is unknown to the "
+                "installed versiref; rebuild the Bible"
+            ) from None
+
+        stored = self.get_metadata("versification_key_revision")
+        try:
+            revision = KEY_REVISION_BEFORE_3_1 if stored is None else int(stored)
+        except ValueError:
+            raise IncompatibleDatabaseError(
+                f"{self.db_path}: unparseable versification_key_revision "
+                f"'{stored}'; rebuild the Bible"
+            ) from None
+        if revision == installed:
+            return
+
+        built_with = self.get_metadata("versiref_version")
+        built = f"versiref {built_with}" if built_with else "an older versiref"
+        message = (
+            f"{self.db_path}: built with {built}, whose {name} verse keys "
+            f"(revision {revision}) differ from the installed versiref's "
+            f"(revision {installed}); rebuild the Bible"
+        )
+        if built_with:
+            message += (
+                f", or run with versiref {built_with} "
+                f"(e.g. uvx --with versiref=={built_with} versiref-bible ...)"
+            )
+        raise IncompatibleDatabaseError(message)
 
     def _schema_version(self) -> tuple[str, tuple[int, int]]:
         """Return the database's schema version, as written and parsed."""

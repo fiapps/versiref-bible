@@ -1,11 +1,13 @@
 """Tests for the product-identity marker and consumer-side schema check."""
 
+import importlib.metadata
 import sqlite3
 from pathlib import Path
 
 import pytest
 from click.testing import CliRunner
 
+from versiref import Versification
 from versiref.bible import (
     Database,
     IncompatibleDatabaseError,
@@ -14,7 +16,7 @@ from versiref.bible import (
     show_verses,
 )
 from versiref.bible.cli import main
-from versiref.bible.database import FEATURES, SCHEMA_VERSION
+from versiref.bible.database import FEATURES, KEY_REVISION_BEFORE_3_1, SCHEMA_VERSION
 
 SAMPLE = "Joh 3:16 For God so loved the world, that he gave his only begotten Son.\n"
 
@@ -168,12 +170,104 @@ def test_build_writes_current_schema_version(bible_db: Path) -> None:
 def test_require_feature_gates_a_later_minor(
     bible_db: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # No feature postdates 3.0 yet; a hypothetical 3.1 one exercises the gate.
-    monkeypatch.setitem(FEATURES, "widgets", ("widgets", "3.1", "9.9.9"))
+    # No feature is gated yet; a hypothetical 3.2 one exercises the gate.
+    monkeypatch.setitem(FEATURES, "widgets", ("widgets", "3.2", "9.9.9"))
+    _set_meta(bible_db, "schema_version", "3.0")
     with Database(bible_db) as db:
         db.validate_schema()  # the core reads still accept 3.0
         with pytest.raises(IncompatibleDatabaseError, match=r"rebuild.*>= 9\.9\.9"):
             db.require_feature("widgets")
-    _set_meta(bible_db, "schema_version", "3.1")
+    _set_meta(bible_db, "schema_version", "3.2")
     with Database(bible_db) as db:
         db.require_feature("widgets")  # does not raise
+
+
+# --- Versification key revision ---
+
+
+def test_build_writes_key_revision_and_versiref_version(bible_db: Path) -> None:
+    with Database(bible_db) as db:
+        assert db.get_metadata("versification_key_revision") == str(
+            Versification.named("eng").key_revision
+        )
+        assert db.get_metadata("versiref_version") == importlib.metadata.version(
+            "versiref"
+        )
+
+
+def test_validate_reads_3_0_as_revision_1(bible_db: Path) -> None:
+    # 3.0 databases predate the key revision; their keys are revision 1's.
+    assert KEY_REVISION_BEFORE_3_1 == 1
+    assert Versification.named("eng").key_revision == 1
+    _set_meta(bible_db, "schema_version", "3.0")
+    _del_meta(bible_db, "versification_key_revision")
+    _del_meta(bible_db, "versiref_version")
+    with Database(bible_db) as db:
+        db.validate_schema()  # does not raise
+
+
+def test_validate_rejects_other_key_revision(bible_db: Path) -> None:
+    _set_meta(bible_db, "versification_key_revision", "0")
+    _set_meta(bible_db, "versiref_version", "0.16.0")
+    with (
+        Database(bible_db) as db,
+        pytest.raises(IncompatibleDatabaseError) as excinfo,
+    ):
+        db.validate_schema()
+    message = str(excinfo.value)
+    assert "versiref 0.16.0" in message
+    assert "eng verse keys (revision 0)" in message
+    assert "rebuild the Bible" in message
+    assert "uvx --with versiref==0.16.0 versiref-bible" in message
+
+
+def test_validate_key_revision_mismatch_without_versiref_version(
+    bible_db: Path,
+) -> None:
+    _set_meta(bible_db, "versification_key_revision", "0")
+    _del_meta(bible_db, "versiref_version")
+    with (
+        Database(bible_db) as db,
+        pytest.raises(IncompatibleDatabaseError, match="an older versiref") as e,
+    ):
+        db.validate_schema()
+    assert "uvx" not in str(e.value)
+
+
+def test_validate_rejects_unparseable_key_revision(bible_db: Path) -> None:
+    _set_meta(bible_db, "versification_key_revision", "one")
+    with (
+        Database(bible_db) as db,
+        pytest.raises(IncompatibleDatabaseError, match="unparseable"),
+    ):
+        db.validate_schema()
+
+
+def test_validate_rejects_missing_versification(bible_db: Path) -> None:
+    _del_meta(bible_db, "versification")
+    with (
+        Database(bible_db) as db,
+        pytest.raises(IncompatibleDatabaseError, match="versification"),
+    ):
+        db.validate_schema()
+
+
+def test_validate_rejects_unknown_versification(bible_db: Path) -> None:
+    _set_meta(bible_db, "versification", "klingon")
+    with (
+        Database(bible_db) as db,
+        pytest.raises(IncompatibleDatabaseError, match="klingon"),
+    ):
+        db.validate_schema()
+
+
+@pytest.mark.parametrize(
+    "args",
+    [["show", "John 3:16"], ["search", "loved"], ["info"]],
+)
+def test_cli_reports_other_key_revision(bible_db: Path, args: list[str]) -> None:
+    _set_meta(bible_db, "versification_key_revision", "0")
+    result = CliRunner().invoke(main, [args[0], str(bible_db), *args[1:]])
+    assert result.exit_code == 1
+    assert "Error:" in result.output
+    assert "revision 0" in result.output

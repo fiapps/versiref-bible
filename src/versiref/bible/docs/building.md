@@ -241,6 +241,8 @@ versiref-bible build [OPTIONS] INPUT_FILE
 | --- | ----------- |
 | `schema_version` | Database schema version |
 | `versification` | The versification the verse keys were computed against |
+| `versification_key_revision` | The versification's key revision: which numbering of its verses the keys follow |
+| `versiref_version` | The versiref release that built the database |
 | `source` | The input file name |
 | `verse_count` | Number of verses stored |
 | `search_folding` | `greek`: the full-text index holds Greek without its diacritics, and searches fold their queries to match |

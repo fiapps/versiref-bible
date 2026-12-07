@@ -72,7 +72,7 @@ Each Bible is a single SQLite database (`database.py`) with three tables:
    - Filled once after a bulk insert by `Database.rebuild_fts` — there are no sync triggers because a build is one-shot.
    - The index holds each verse with its Greek folded (`greek.fold_greek`: diacritics dropped, final sigma normalized), because the FTS5 tokenizer leaves polytonic Greek as written; so the rows are inserted explicitly rather than with FTS5's own `'rebuild'`, which would index the text as stored. A build records this as the `search_folding` metadata key (`greek`), and `search_verses` folds its query only when the key is present, so a database indexed as written is still searched as written.
 
-3. **metadata**: key-value pairs (`format`, `title`, `versification`, `source`, `verse_count`, `notes_count`, `search_folding`, `built_at`, `schema_version`).
+3. **metadata**: key-value pairs (`format`, `title`, `versification`, `source`, `verse_count`, `notes_count`, `search_folding`, `built_at`, `schema_version`, `versification_key_revision`, `versiref_version`).
 
 A fourth table, **notes** (`verse_key`, `label`, `text`), holds the translator's notes extracted from the footnote blocks, in source order within a verse.
 It is not full-text indexed.
@@ -91,7 +91,8 @@ Example: John 3:16 in `eng` → `4300301600`.
 Keys come from versiref, not from hand-rolled arithmetic (versiref 0.10.0 widened the key from `BBCCCVVV` to `BBCCCVVVSS`; the package treats keys as opaque, so only stored width changed).
 Both sides parse with `RefParser.parse` and take the integers from `BibleRef.range_keys()`: the build side from each line's leading `Abbrev C:V`, the show side from the requested reference (versiref 0.13.0 removed `SimpleBibleRef`; a `BibleRef` holds its verse ranges directly).
 Because both use the same versification, the keys line up, which is what makes range lookups correct.
-When versiref changes the keys a versification yields (0.14.0 renumbered `nabre` and reordered Greek Esther 1:1 in `lxx` and `cei`), stored keys stop matching parsed references and `show` silently returns the wrong verses; that calls for a schema major bump, which makes every older database be rebuilt.
+When versiref changes the keys a versification yields (0.14.0 renumbered `nabre` and reordered Greek Esther 1:1 in `lxx` and `cei`), stored keys stop matching parsed references and `show` silently returns the wrong verses.
+Since versiref 0.16.0 such a change increments the versification's `key_revision`; a build records it as `versification_key_revision`, and `validate_schema` refuses a database whose revision differs from the installed one, so it needs no schema bump here.
 
 ### Range Lookup
 
@@ -131,10 +132,11 @@ A future versiref `BibleRef`-overlap/inclusion feature could let off-scheme vers
 
 A built Bible carries a `format` metadata marker (`PRODUCT_NAME = "versiref-bible"`) so it can be told apart from other versiref-ecosystem SQLite files (e.g. `versiref-search`) that share the `schema_version` key.
 `Database.validate_schema()` checks the marker first (a foreign or unmarked database — or a file that is not SQLite or has no `metadata` table — is rejected cleanly with `IncompatibleDatabaseError` rather than failing later on a missing table), then applies an additive semver rule on `schema_version`: same major, and minor >= the minor the core reads require (`REQUIRED_SCHEMA_VERSION`, 3.0); an older major is told to rebuild.
+Last, it compares `versification_key_revision` with the installed versification's `key_revision` and refuses a mismatch, naming the `versiref_version` that built the database so the user can rebuild or run that release; a 3.0 database, which has neither key, is read as revision 1 (`KEY_REVISION_BEFORE_3_1`).
 Every read path calls it: `show_verses`, `search_verses` (`reader.py`), and `info` (`cli.py`).
 Databases built before the marker existed are unmarked and rejected with a "rebuild the Bible" message — mirroring `versiref-search`'s identical check (its commit `6c58477`).
 
-The version a build *writes* (`SCHEMA_VERSION`, 3.0) is separate from the one the core reads *require*, so an additive minor bump never locks an older database out of `show`/`search`/`info`.
+The version a build *writes* (`SCHEMA_VERSION`, 3.1) is separate from the one the core reads *require*, so an additive minor bump never locks an older database out of `show`/`search`/`info`.
 Each feature a minor bump adds is listed in `FEATURES` and gates only its own reads through `Database.require_feature`, which fails on an older database with a "rebuild the Bible with versiref-bible >= X" message.
 `FEATURES` is empty at the start of a major version: 3.0 folded 2.1's notes and `subverse` into the baseline, since a major bump rebuilds everything anyway.
 A column a later minor bump adds should be read tolerantly (selecting a default for a missing column), so the core reads still accept the older minor.
@@ -171,7 +173,7 @@ Sample `.cat` Bibles live in `reference/samples/` (gitignored): a Brenton LXX (O
 
 ## Key Dependencies
 
-- **versiref** (>=0.14.1): parsing references, versification, and verse keys. First-party (same maintainer as this package).
+- **versiref** (>=0.16.0): parsing references, versification, and verse keys. First-party (same maintainer as this package).
 - **click** (>=8.1.0): CLI framework.
 - **Python** (>=3.11).
 - **SQLite** (with FTS5): built into Python.

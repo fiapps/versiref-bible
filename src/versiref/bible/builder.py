@@ -1,6 +1,7 @@
 """Build a SQLite Bible database from a CCAT-format text file."""
 
 import datetime
+import importlib.metadata
 from pathlib import Path
 
 from versiref import RefParser, RefStyle, Versification
@@ -215,6 +216,8 @@ def build_database(
         db.set_metadata("format", PRODUCT_NAME)
         db.set_metadata("schema_version", SCHEMA_VERSION)
         db.set_metadata("versification", versification)
+        db.set_metadata("versification_key_revision", str(vers.key_revision))
+        db.set_metadata("versiref_version", importlib.metadata.version("versiref"))
         db.set_metadata("source", input_path.name)
         db.set_metadata("verse_count", str(stats.stored))
         # Tells a search to fold its query the way rebuild_fts folded the

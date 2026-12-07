@@ -315,15 +315,15 @@ wheels = [
 
 [[package]]
 name = "versiref"
-version = "0.14.1"
+version = "0.16.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "click" },
     { name = "pyparsing" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/d5/4a/7944a475a7f4c121c47d7317972e36765c2599891ffe5d10752fa2dd3232/versiref-0.14.1.tar.gz", hash = "sha256:cc3ee328764854ad32909936b55ca6535408456d38e08a5f150a85f8b5e2d7a6", size = 110886, upload-time = "2026-11-19T15:36:38.507Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/f9/9a/61ed3f10b4af4007ecacda22370e236236b14b5faae7c351d7076e934faf/versiref-0.16.0.tar.gz", hash = "sha256:f6cc9b34ebab35dceb1e1cd93facc6d0f48e48291a08e3d42e8492a59773859b", size = 112631, upload-time = "2026-12-06T23:49:35.029Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/22/78/29e3b448bcdb192cb92c1c835261ee44c204773f1fb9c44f6f2e3d839f4e/versiref-0.14.1-py3-none-any.whl", hash = "sha256:755d40ad6c29c9a91bf72ed7389b415a3c17d613117673c5252389c2d33d016f", size = 131581, upload-time = "2026-11-19T15:36:37.44Z" },
+    { url = "https://files.pythonhosted.org/packages/ac/c7/81dea9bc31047ac02f0cfc2e7f0504491d43955e09896e8049d31511259c/versiref-0.16.0-py3-none-any.whl", hash = "sha256:ad9826bda478f037f827879b00fc8b54dbceeb9c29443b099fe356db5bc52bb4", size = 133272, upload-time = "2026-12-06T23:49:33.725Z" },
 ]
 
 [[package]]
@@ -346,7 +346,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "click", specifier = ">=8.1.0" },
-    { name = "versiref", specifier = ">=0.14.1" },
+    { name = "versiref", specifier = ">=0.16.0" },
 ]
 
 [package.metadata.requires-dev]

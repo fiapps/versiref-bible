@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Added support for Python 3.15 (tested).
 - Dropped support for Python 3.10, which is EOL since 2026-10-01.
+- Requires versiref 0.16.0.
+- New databases carry schema version 3.1 and record the versification's key revision and the versiref release that built them. When a later versiref changes how a versification numbers verses, `show`, `search`, and `info` refuse a Bible built before the change, naming the versiref release that built it, instead of returning the wrong verses. Rebuild it, or run that release of versiref instead. Existing 3.0 databases are still read, and need no rebuilding.
 
 ## 0.6.0 - 2026-11-19
 
