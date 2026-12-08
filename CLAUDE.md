@@ -30,10 +30,10 @@ uv run versiref-bible --help
 ### Testing, Type Checking, Linting
 
 ```sh
-uv run pytest        # tests live in tests/
-uv run mypy src      # type checking (strict mode enabled)
-uv run ruff check    # linting (the rule set matches versiref's)
-uv run ruff format   # code formatting
+uv run pytest           # tests live in tests/
+uv run mypy src tests   # type checking (strict mode enabled)
+uv run ruff check       # linting (the rule set matches versiref's)
+uv run ruff format      # code formatting
 ```
 
 ### Dependency auditing
