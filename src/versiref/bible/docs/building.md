@@ -241,9 +241,11 @@ versiref-bible build [OPTIONS] INPUT_FILE
 | --- | ----------- |
 | `schema_version` | Database schema version |
 | `versification` | The versification the verse keys were computed against |
+| `versification_key_revision` | The versification's key revision: which numbering of its verses the keys follow |
+| `versiref_version` | The versiref release that built the database |
 | `source` | The input file name |
 | `verse_count` | Number of verses stored |
-| `search_folding` | `greek`: the full-text index holds Greek without its diacritics, and searches fold their queries to match |
+| `search_folding` | `greek`: Greek words are indexed without their accents and breathings, and searches fold their queries to match; text in any other script is unaffected. Every build records it, whatever the Bible's language. |
 | `notes_count` | Number of translator's notes stored; always written, so `0` means this Bible has none, and a missing key means the database predates notes and must be rebuilt to use `show --notes` |
 | `built_at` | Local timestamp of the build |
 | `title` | Title, if `--title` was given |
@@ -298,4 +300,4 @@ Repeated source lines replace the previous verse's tags together with its text a
 
 `BuildStats.strongs` and the `strongs_count` metadata key report the number of stored tags.
 The key is always present, including zero for a source without tags or a `keep_markup=True` build.
-The feature adds schema minor version 3.1 without increasing the core read requirement of 3.0.
+The feature adds schema minor version 3.2 without increasing the core read requirement of 3.0.

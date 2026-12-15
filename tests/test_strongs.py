@@ -1,10 +1,12 @@
 """Build and query the Strong's concordance independently of verse text."""
 
+from importlib.metadata import version
 from pathlib import Path
 
 import pytest
 from click.testing import CliRunner
 
+from versiref import Versification
 from versiref.bible import build_database, search_verses, show_verses
 from versiref.bible.cli import main
 from versiref.bible.database import Database, IncompatibleDatabaseError
@@ -30,7 +32,11 @@ def concordance(tmp_path: Path) -> Path:
 def test_build_stores_strongs_and_final_word_offsets(concordance: Path) -> None:
     with Database(concordance) as db:
         assert db.get_metadata("strongs_count") == "12"
-        assert db.get_metadata("schema_version") == "3.1"
+        assert db.get_metadata("schema_version") == "3.2"
+        assert db.get_metadata("versification_key_revision") == str(
+            Versification.named("eng").key_revision
+        )
+        assert db.get_metadata("versiref_version") == version("versiref")
         rows = (
             db._require_conn()
             .execute(
@@ -141,13 +147,31 @@ def test_cli_pure_and_combined_queries(concordance: Path) -> None:
     assert "Strong" in result.output
 
 
-def test_legacy_database_keeps_plain_reads(concordance: Path) -> None:
+@pytest.mark.parametrize("schema_version", ["3.0", "3.1"])
+def test_legacy_database_keeps_plain_reads(
+    concordance: Path, schema_version: str
+) -> None:
     with Database(concordance) as db:
         db._require_conn().execute("DROP TABLE strongs")
-        db.set_metadata("schema_version", "3.0")
+        db.set_metadata("schema_version", schema_version)
+        db._require_conn().execute("DELETE FROM metadata WHERE key = 'strongs_count'")
+        if schema_version == "3.0":
+            db._require_conn().execute(
+                "DELETE FROM metadata WHERE key IN ('versification_key_revision', 'versiref_version')"
+            )
     assert show_verses(concordance, "Gen 1:3")[0][0].text == "light"
     assert search_verses(concordance, "light")[1] == 3
     with pytest.raises(IncompatibleDatabaseError, match="rebuild the Bible"):
+        search_verses(concordance, strongs=["H216"])
+
+
+def test_concordance_rejects_changed_key_revision(concordance: Path) -> None:
+    with Database(concordance) as db:
+        db.set_metadata(
+            "versification_key_revision",
+            str(Versification.named("eng").key_revision + 1),
+        )
+    with pytest.raises(IncompatibleDatabaseError, match="verse keys"):
         search_verses(concordance, strongs=["H216"])
 
 

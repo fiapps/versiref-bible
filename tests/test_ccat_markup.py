@@ -6,6 +6,7 @@ from click.testing import CliRunner
 
 from versiref import RefStyle
 from versiref.bible import (
+    BuildStats,
     Database,
     Note,
     build_database,
@@ -148,11 +149,23 @@ def test_unrecognized_tag_is_not_unwrapped_into_its_attributes() -> None:
     assert has_markup_residue(strip_markup(line))
 
 
-def _build(tmp_path: Path, line: str, **kwargs: bool) -> tuple[Path, object]:
+def _build(
+    tmp_path: Path,
+    line: str,
+    *,
+    keep_markup: bool = False,
+    literal_brackets: bool = False,
+) -> tuple[Path, BuildStats]:
     source = tmp_path / "sample.cat"
     source.write_text(f"Gen 1:20 {line}\n", encoding="utf-8")
     db_path = tmp_path / "sample.db"
-    stats = build_database(source, db_path, versification="eng", **kwargs)
+    stats = build_database(
+        source,
+        db_path,
+        versification="eng",
+        keep_markup=keep_markup,
+        literal_brackets=literal_brackets,
+    )
     return db_path, stats
 
 

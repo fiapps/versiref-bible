@@ -30,10 +30,10 @@ uv run versiref-bible --help
 ### Testing, Type Checking, Linting
 
 ```sh
-uv run pytest        # tests live in tests/
-uv run mypy src      # type checking (strict mode enabled)
-uv run ruff check    # linting (the rule set matches versiref's)
-uv run ruff format   # code formatting
+uv run pytest           # tests live in tests/
+uv run mypy src tests   # type checking (strict mode enabled)
+uv run ruff check       # linting (the rule set matches versiref's)
+uv run ruff format      # code formatting
 ```
 
 ### Dependency auditing
@@ -72,7 +72,7 @@ Each Bible is a single SQLite database (`database.py`) with five tables:
    - Filled once after a bulk insert by `Database.rebuild_fts` — there are no sync triggers because a build is one-shot.
    - The index holds each verse with its Greek folded (`greek.fold_greek`: diacritics dropped, final sigma normalized), because the FTS5 tokenizer leaves polytonic Greek as written; so the rows are inserted explicitly rather than with FTS5's own `'rebuild'`, which would index the text as stored. A build records this as the `search_folding` metadata key (`greek`), and `search_verses` folds its query only when the key is present, so a database indexed as written is still searched as written.
 
-3. **metadata**: key-value pairs (`format`, `title`, `versification`, `source`, `verse_count`, `notes_count`, `strongs_count`, `search_folding`, `built_at`, `schema_version`).
+3. **metadata**: key-value pairs (`format`, `title`, `versification`, `source`, `verse_count`, `notes_count`, `strongs_count`, `search_folding`, `built_at`, `schema_version`, `versification_key_revision`, `versiref_version`).
 
 4. **notes** (`verse_key`, `label`, `text`): translator's notes extracted from footnote blocks, in source order within a verse.
    Notes are not full-text indexed.
@@ -94,7 +94,8 @@ Example: John 3:16 in `eng` → `4300301600`.
 Keys come from versiref, not from hand-rolled arithmetic (versiref 0.10.0 widened the key from `BBCCCVVV` to `BBCCCVVVSS`; the package treats keys as opaque, so only stored width changed).
 Both sides parse with `RefParser.parse` and take the integers from `BibleRef.range_keys()`: the build side from each line's leading `Abbrev C:V`, the show side from the requested reference (versiref 0.13.0 removed `SimpleBibleRef`; a `BibleRef` holds its verse ranges directly).
 Because both use the same versification, the keys line up, which is what makes range lookups correct.
-When versiref changes the keys a versification yields (0.14.0 renumbered `nabre` and reordered Greek Esther 1:1 in `lxx` and `cei`), stored keys stop matching parsed references and `show` silently returns the wrong verses; that calls for a schema major bump, which makes every older database be rebuilt.
+When versiref changes the keys a versification yields (0.14.0 renumbered `nabre` and reordered Greek Esther 1:1 in `lxx` and `cei`), stored keys stop matching parsed references and `show` silently returns the wrong verses.
+Since versiref 0.16.0 such a change increments the versification's `key_revision`; a build records it as `versification_key_revision`, and `validate_schema` refuses a database whose revision differs from the installed one, so it needs no schema bump here.
 
 ### Range Lookup
 
@@ -134,12 +135,13 @@ A future versiref `BibleRef`-overlap/inclusion feature could let off-scheme vers
 
 A built Bible carries a `format` metadata marker (`PRODUCT_NAME = "versiref-bible"`) so it can be told apart from other versiref-ecosystem SQLite files (e.g. `versiref-search`) that share the `schema_version` key.
 `Database.validate_schema()` checks the marker first (a foreign or unmarked database — or a file that is not SQLite or has no `metadata` table — is rejected cleanly with `IncompatibleDatabaseError` rather than failing later on a missing table), then applies an additive semver rule on `schema_version`: same major, and minor >= the minor the core reads require (`REQUIRED_SCHEMA_VERSION`, 3.0); an older major is told to rebuild.
+Last, it compares `versification_key_revision` with the installed versification's `key_revision` and refuses a mismatch, naming the `versiref_version` that built the database so the user can rebuild or run that release; a 3.0 database, which has neither key, is read as revision 1 (`KEY_REVISION_BEFORE_3_1`).
 Every read path calls it: `show_verses`, `search_verses` (`reader.py`), and `info` (`cli.py`).
 Databases built before the marker existed are unmarked and rejected with a "rebuild the Bible" message — mirroring `versiref-search`'s identical check (its commit `6c58477`).
 
-The version a build *writes* (`SCHEMA_VERSION`, 3.1) is separate from the one the core reads *require*, so an additive minor bump never locks an older database out of `show`/`search`/`info`.
+The version a build *writes* (`SCHEMA_VERSION`, 3.2) is separate from the one the core reads *require*, so an additive minor bump never locks an older database out of `show`/`search`/`info`.
 Each feature a minor bump adds is listed in `FEATURES` and gates only its own reads through `Database.require_feature`, which fails on an older database with a "rebuild the Bible with versiref-bible >= X" message.
-`FEATURES` includes `strongs` (schema 3.1); its first package release is left unset until the maintainer chooses the release number.
+`FEATURES` includes `strongs` (schema 3.2); its first package release is left unset until the maintainer chooses the release number.
 The core read requirement remains 3.0, which folded 2.1's notes and `subverse` into the baseline.
 A column a later minor bump adds should be read tolerantly (selecting a default for a missing column), so the core reads still accept the older minor.
 Every feature build also writes a `<feature>_count` metadata key, always, zero included: present means the database has the feature, `0` that this Bible has no such data, absent that it predates the feature.
@@ -175,9 +177,9 @@ Sample `.cat` Bibles live in `reference/samples/` (gitignored): a Brenton LXX (O
 
 ## Key Dependencies
 
-- **versiref** (>=0.14.1): parsing references, versification, and verse keys. First-party (same maintainer as this package).
+- **versiref** (>=0.16.0): parsing references, versification, and verse keys. First-party (same maintainer as this package).
 - **click** (>=8.1.0): CLI framework.
-- **Python** (>=3.10).
+- **Python** (>=3.11).
 - **SQLite** (with FTS5): built into Python.
 
 ## Design Principles
@@ -199,7 +201,12 @@ Key configuration:
 
 ## Releasing
 
-When asked to make a release, Claude performs steps 1–8; publishing and pushing are done manually afterward (step 9).
+When asked to make a release, Claude performs steps 1–8; pushing is done manually afterward (step 9), and pushing the tag publishes the release.
+
+Publishing is done by `.github/workflows/release.yml`, not by hand.
+When a version tag is pushed, it reruns CI (`.github/workflows/ci.yml`), checks that the tag matches the version in `pyproject.toml`, and builds the wheel and sdist.
+It uploads them to PyPI through Trusted Publishing (the `pypi` environment, with no API token), which gives PyPI's provenance attestations, and then makes a GitHub Release from the same files, using the tag annotation as its notes.
+Release immutability is on, so once a release is published its files and tag are frozen; a mistake after the tag is pushed is fixed with a new patch version, not by moving the tag.
 
 1. Bump the version in `pyproject.toml` (the sole source of the version number).
 2. Update `CHANGELOG.md` following the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format: rename the `## Unreleased` heading to the new version with the release date (`## X.Y.Z - YYYY-MM-DD`).
@@ -210,11 +217,14 @@ When asked to make a release, Claude performs steps 1–8; publishing and pushin
 7. Create an annotated tag named with the bare version number (e.g., `0.5.0`, not `v0.5.0`).
    The tag annotation message is the new version's `CHANGELOG.md` section — its `### Added`/`### Changed`/`### Removed` subsection headings and their entries, but **without** the `## X.Y.Z` version heading line.
    Tag with `git tag -a --cleanup=verbatim -F <file>`: the default cleanup strips lines beginning with `#`, which would silently drop the `###` subsection headings.
-   GitHub renders this annotation as the release notes on the releases page.
-8. Build the artifacts (Claude builds them but does not publish or push), in order:
-   1. Delete any artifacts from previous versions with `find dist -mindepth 1 -delete` (run it exactly as written, so that an exact-match permission rule can allow it without a prompt), so the directory holds only the current release's files and a publish step that uploads `dist/*` cannot pick up stale builds.
+   The release workflow copies this annotation into the GitHub Release as its notes.
+8. Build the artifacts locally as a final check before the tag is pushed (Claude builds them but does not publish or push).
+   CI rebuilds the files it publishes, so these local files are only for inspection.
+   In order:
+   1. Delete any artifacts from previous versions with `find dist -mindepth 1 -delete` (run it exactly as written, so that an exact-match permission rule can allow it without a prompt), so the directory holds only the current release's files.
    2. Run `uv build` to produce the wheel and sdist in `dist/`.
-9. Manual: publish and push the commit and tag.
+9. Manual: push the commit, then the tag (`git push origin main && git push origin X.Y.Z`).
+   Approve the `pypi` deployment, and check that the workflow succeeds.
 
 ## Markdown Style
 
@@ -237,7 +247,7 @@ When writing or editing Markdown (docs, README, this file):
 
 ### Strong's concordance
 
-Schema 3.1 adds the `strongs` table and verse/number indexes.
+Schema 3.2 adds the `strongs` table and verse/number indexes.
 The builder stores the existing extraction results, removes an earlier duplicate verse's tags, and always records `strongs_count`.
 `Database.search_strongs` combines text and tag key sets with UNION or INTERSECT before applying scope, limit, count, and ordering.
 `search_verses` accepts `strongs` and `match_all`; the CLI exposes repeatable `--strongs` and `--and`.

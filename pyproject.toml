@@ -1,6 +1,6 @@
 [project]
 name = "versiref-bible"
-version = "0.6.0"
+version = "0.7.0"
 description = "Access Bibles using versiref"
 readme = "README.md"
 authors = [
@@ -13,19 +13,19 @@ classifiers = [
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3 :: Only",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Topic :: Religion",
     "Topic :: Text Processing",
 ]
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICEN[CS]E*"]
 dependencies = [
-    "versiref>=0.14.1",
+    "versiref>=0.16.0",
     "click>=8.1.0",
 ]
 
