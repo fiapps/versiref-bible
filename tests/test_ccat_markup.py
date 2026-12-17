@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+import pytest
 from click.testing import CliRunner
 
 from versiref import RefStyle
@@ -400,3 +401,18 @@ def test_build_stores_a_repeated_note_once(tmp_path: Path) -> None:
     assert stats.notes == 2
     verses, _ = show_verses(db_path, "Gen 1:1", notes=True)
     assert verses[0].notes == (Note("a", "same"), Note("b", "same"))
+
+
+@pytest.mark.parametrize("separator", ["\t", "\u00a0", "\v", "\u2003", " \n \t"])
+@pytest.mark.parametrize("tagged", [False, True])
+def test_extracted_text_normalizes_all_word_separators(
+    separator: str, tagged: bool
+) -> None:
+    result = extract_markup(f" first{separator}second" + (" <0216>" if tagged else ""))
+    assert result.text == "first second"
+    if tagged:
+        tag = result.strongs[0]
+        assert result.text.split(" ")[tag.word_start : tag.word_end] == [
+            "first",
+            "second",
+        ]

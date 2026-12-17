@@ -244,3 +244,74 @@ def test_beta_code_conversion_keeps_final_word_offsets(tmp_path: Path) -> None:
     assert len(row["text"].split(" ")) == 2
     assert "LO/GOS" not in row["text"]
     assert search_verses(path, strongs=["G3056"])[1] == 1
+
+
+@pytest.mark.parametrize("separator", ["\t", "\u00a0", "\v", "\u2003"])
+def test_tagged_and_untagged_verses_normalize_whitespace_consistently(
+    tmp_path: Path, separator: str
+) -> None:
+    source = tmp_path / "source.cat"
+    source.write_text(
+        f"Gen 1:1 the{separator}light <0216>\nGen 1:2 the{separator}light\n",
+        encoding="utf-8",
+    )
+    path = tmp_path / "bible.db"
+    build_database(source, path, versification="eng")
+    verses, _ = show_verses(path, "Gen 1:1-2")
+    assert [v.text for v in verses] == ["the light", "the light"]
+    build_database(source, path, versification="eng", keep_markup=True)
+    verses, _ = show_verses(path, "Gen 1:1-2")
+    assert [v.text for v in verses] == [
+        f"the{separator}light <0216>",
+        f"the{separator}light",
+    ]
+
+
+@pytest.mark.parametrize(
+    "query_args", [["light"], ["--phrase", "night"], ["--strongs", "H216"]]
+)
+def test_cli_and_warns_with_any_single_query(
+    concordance: Path, query_args: list[str]
+) -> None:
+    runner = CliRunner()
+    plain = runner.invoke(main, ["search", str(concordance), *query_args])
+    result = runner.invoke(main, ["search", str(concordance), *query_args, "--and"])
+    assert result.exit_code == 0, result.output
+    assert result.stdout == plain.stdout
+    assert result.stderr == "Warning: --and has no effect with only one query.\n"
+
+
+def test_cli_and_does_not_warn_with_multiple_queries(concordance: Path) -> None:
+    result = CliRunner().invoke(
+        main, ["search", str(concordance), "night", "--strongs", "H216", "--and"]
+    )
+    assert result.exit_code == 0, result.output
+    assert result.stderr == ""
+    assert result.stdout == "Gen 1:4\tlight night\n"
+
+
+@pytest.mark.parametrize("query", [None, "darkness"])
+@pytest.mark.parametrize("match_all", [False, True])
+def test_many_distinct_numbers_do_not_hit_sql_compound_limit(
+    concordance: Path, query: str | None, match_all: bool
+) -> None:
+    numbers = ["H216", *(f"H{100000 + n}" for n in range(600))]
+    verses, total, _ = search_verses(
+        concordance, query, strongs=numbers, match_all=match_all
+    )
+    expected = [] if match_all else ([2, 3, 4, 5] if query else [3, 4, 5])
+    assert [v.verse for v in verses] == expected
+    assert total == len(expected)
+
+
+def test_and_counts_distinct_language_number_pairs(tmp_path: Path) -> None:
+    source = tmp_path / "source.cat"
+    source.write_text(
+        "Gen 1:1 first <01> second <1>\nGen 1:2 repeated <01><01>\n",
+        encoding="utf-8",
+    )
+    path = tmp_path / "bible.db"
+    build_database(source, path, versification="eng")
+    verses, total, _ = search_verses(path, strongs=["H1", "G1", "H1"], match_all=True)
+    assert total == 1
+    assert [v.verse for v in verses] == [1]

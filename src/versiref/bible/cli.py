@@ -305,6 +305,9 @@ def search(
             order=order,
             style_name=style,
         )
+        query_count = len(strongs) + int(query is not None or phrase is not None)
+        if match_all and query_count == 1:
+            click.echo("Warning: --and has no effect with only one query.", err=True)
         if not verses:
             click.echo("No matching verses.", err=True)
             return

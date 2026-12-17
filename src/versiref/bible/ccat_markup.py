@@ -134,7 +134,7 @@ def _drop_tags(match: re.Match[str]) -> str:
 class StrongsTag:
     """A Strong's number and the words of the clean text it tags.
 
-    The words are a span of ``text.split()``, running from the previous tag
+    The words are a span of ``text.split(" ")``, running from the previous tag
     (or the start of the verse) to this one. The span is empty
     (``word_end == word_start``) when the tag follows another directly, as the
     untranslated ``<0853>`` does in the KJV's Gen 1:4.
@@ -232,7 +232,7 @@ def _clean(
             strongs.append(StrongsTag(lang, int(digits), suffix, word_start, word_end))
             word_start = word_end
         text = "".join(pieces)
-    return re.sub(r"\s{2,}", " ", text).strip(), tuple(strongs)
+    return " ".join(text.split()), tuple(strongs)
 
 
 def extract_markup(text: str, *, literal_brackets: bool = False) -> ExtractedMarkup:

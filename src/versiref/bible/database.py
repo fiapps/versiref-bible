@@ -563,11 +563,21 @@ class Database:
             )
             params.append(query)
             queries.append("SELECT verse_key FROM text_matches")
-        for lang, number in dict.fromkeys(strongs):
-            queries.append(
-                "SELECT DISTINCT verse_key FROM strongs WHERE lang = ? AND number = ?"
-            )
+        numbers = list(dict.fromkeys(strongs))
+        placeholders = ", ".join("(?, ?)" for _ in numbers)
+        strongs_query = (
+            "SELECT DISTINCT verse_key FROM strongs"
+            f" WHERE (lang, number) IN (VALUES {placeholders})"
+        )
+        for lang, number in numbers:
             params.extend((lang, number))
+        if match_all:
+            # Include the language: Hebrew and Greek can share a number.
+            strongs_query += (
+                " GROUP BY verse_key HAVING COUNT(DISTINCT lang || ':' || number) = ?"
+            )
+            params.append(len(numbers))
+        queries.append(strongs_query)
         operator = " INTERSECT " if match_all else " UNION "
         clauses.append("matches AS (" + operator.join(queries) + ")")
         prefix = "WITH " + ", ".join(clauses)

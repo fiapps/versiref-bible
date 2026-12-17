@@ -191,7 +191,6 @@ def build_database(
                 if has_markup_residue(text):
                     stats.suspect_markup += 1
                 if extracted.strongs:
-                    text = " ".join(text.split())
                     strongs[key] = extracted.strongs
                 if extracted.notes:
                     # A note on a phrase with an anchor at each end is given

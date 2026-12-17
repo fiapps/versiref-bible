@@ -353,6 +353,7 @@ versiref-bible search kjv --phrase "the light" --strongs H216 --and
 
 Every number and the optional text query contribute a set of matching verses.
 By default the sets are combined with **OR**; `--and` requires a verse to match every query.
+With only one query, `--and` is accepted but prints a warning that it has no effect.
 A repeated tag in a verse or a repeated query never duplicates an output verse.
 At least one text or Strong's query is required, and `QUERY` and `--phrase` remain mutually exclusive.
 
