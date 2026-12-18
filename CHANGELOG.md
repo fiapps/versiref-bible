@@ -5,11 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
+## 0.8.0 - 2026-12-17
 
 ### Added
 
-- Store Strong's tags and their final-text word spans in schema 3.2, report their count, and search them with repeatable `--strongs` queries combined with text by OR or `--and`.
+- Strong's numbers: a build stores the Strong's tags of the verse text (not those inside translator's notes) with the words each one tags, in a new `strongs` table, and records their count as `strongs_count`, which `info` reports. New databases carry schema version 3.2. Contributed by Mayank Dhingra (#5).
+- `search` takes repeatable `--strongs` queries (`H430` for Hebrew, `G976` for Greek), alone or with a text query. Verses matching any query are returned; with `--and`, only verses matching all of them. `--in`, `--limit`, and the match count apply to the combined result. Searching by Strong's number needs a Bible built with this release; `show`, `search`, and `info` still read databases from schema 3.0 on.
+
+### Changed
+
+- Markup stripping now turns every run of whitespace in verse text and translator's notes into a single space, including a lone tab or no-break space, which had been kept as written.
 
 ## 0.7.0 - 2026-12-06
 
