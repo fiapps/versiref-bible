@@ -294,7 +294,7 @@ Translator's notes and Strong's tags are stored by `build`; cross-references are
 Normal builds store the extracted verse-text tags in a `strongs` table with `verse_key`, zero-based `ordinal`, `lang`, `number`, `word_start`, and `word_end` columns.
 A tag's half-open word span indexes the final stripped verse text split on spaces, including an empty span when a tag immediately follows another tag.
 The text and spans come from the existing `extract_markup` operation; numbers inside notes are excluded.
-Tagged verse text normalizes all whitespace to spaces, so word offsets index `text.split(" ")` even when the input used a tab or a nonbreaking space.
+Extraction normalizes all whitespace in verse text to single spaces, so word offsets index `text.split(" ")` even when the input used a tab or a nonbreaking space.
 A homograph suffix remains available from `extract_markup`, while concordance queries group tags by language and number.
 Repeated source lines replace the previous verse's tags together with its text and notes.
 

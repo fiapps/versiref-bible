@@ -46,10 +46,10 @@ REQUIRED_SCHEMA_VERSION = "3.0"
 KEY_REVISION_BEFORE_3_1 = 1
 
 # Feature -> (description, schema version that introduced it, first package
-# version to build it, or None until its first release). Everything 3.0 has is
-# part of the baseline that REQUIRED_SCHEMA_VERSION checks.
-FEATURES: dict[str, tuple[str, str, str | None]] = {
-    "strongs": ("Strong's numbers", "3.2", None),
+# version to build it). Everything 3.0 has is part of the baseline that
+# REQUIRED_SCHEMA_VERSION checks.
+FEATURES: dict[str, tuple[str, str, str]] = {
+    "strongs": ("Strong's numbers", "3.2", "0.8.0"),
 }
 
 
@@ -338,15 +338,10 @@ class Database:
         description, schema, package = FEATURES[feature]
         version, parsed = self._schema_version()
         if parsed < _parse_schema_version(schema):
-            rebuild_with = (
-                f"versiref-bible >= {package}"
-                if package is not None
-                else f"a versiref-bible version supporting {description}"
-            )
             raise IncompatibleDatabaseError(
                 f"{self.db_path}: this database was built without {description} "
                 f"(schema version {version}; they need {schema}); rebuild the "
-                f"Bible with {rebuild_with}"
+                f"Bible with versiref-bible >= {package}"
             )
 
     @staticmethod

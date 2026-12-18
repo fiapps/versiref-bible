@@ -141,7 +141,7 @@ Databases built before the marker existed are unmarked and rejected with a "rebu
 
 The version a build *writes* (`SCHEMA_VERSION`, 3.2) is separate from the one the core reads *require*, so an additive minor bump never locks an older database out of `show`/`search`/`info`.
 Each feature a minor bump adds is listed in `FEATURES` and gates only its own reads through `Database.require_feature`, which fails on an older database with a "rebuild the Bible with versiref-bible >= X" message.
-`FEATURES` includes `strongs` (schema 3.2); its first package release is left unset until the maintainer chooses the release number.
+`FEATURES` holds `strongs` (Strong's numbers, schema 3.2, first built by 0.8.0).
 The core read requirement remains 3.0, which folded 2.1's notes and `subverse` into the baseline.
 A column a later minor bump adds should be read tolerantly (selecting a default for a missing column), so the core reads still accept the older minor.
 Every feature build also writes a `<feature>_count` metadata key, always, zero included: present means the database has the feature, `0` that this Bible has no such data, absent that it predates the feature.
